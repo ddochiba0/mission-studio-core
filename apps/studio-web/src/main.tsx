@@ -12,12 +12,13 @@ import { createSupabaseClient, SupabaseAuthAdapter } from "@mission-studio/supab
 import { createSupabaseMissionConnectorFromClient } from "@mission-studio/supabase-mission-connector";
 import "./style.css";
 
-const engine = new MissionEngine({ createId: crypto.randomUUID, now: () => new Date() });
+const createId = () => crypto.randomUUID();
+const engine = new MissionEngine({ createId, now: () => new Date() });
 const syncQueue = new BrowserSyncQueue(localStorage);
 const localRepository = new BrowserMissionRepository(localStorage);
-const repository = new SyncingMissionRepository(localRepository, syncQueue, { createId: crypto.randomUUID, now: () => new Date() });
+const repository = new SyncingMissionRepository(localRepository, syncQueue, { createId, now: () => new Date() });
 const service = new MissionService(engine, repository);
-const templateEngine = new TemplateEngine({ createId: crypto.randomUUID, now: () => new Date() });
+const templateEngine = new TemplateEngine({ createId, now: () => new Date() });
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 const supabaseClient = supabaseUrl && supabaseKey ? createSupabaseClient(supabaseUrl, supabaseKey) : null;
@@ -32,6 +33,8 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [pendingSync, setPendingSync] = useState(0);
   const [syncReport, setSyncReport] = useState<SyncReport | null>(null);
@@ -78,8 +81,15 @@ function App() {
 
   async function createMission(event: React.FormEvent) {
     event.preventDefault(); if (!title.trim()) return;
-    const mission = await service.create({ title, description });
-    setTitle(""); setDescription(""); await refresh(mission.id);
+    setCreating(true); setCreateError("");
+    try {
+      const mission = await service.create({ title, description });
+      setTitle(""); setDescription(""); await refresh(mission.id); await synchronize();
+    } catch (reason) {
+      setCreateError(reason instanceof Error ? reason.message : "미션 생성에 실패했습니다.");
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function rename(mission: MissionDefinition) {
@@ -121,7 +131,8 @@ function App() {
           <h2>새 미션 만들기</h2>
           <label>미션 이름<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 숲길 보물찾기" /></label>
           <label>설명<textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="참여자가 수행할 미션을 설명하세요." /></label>
-          <button type="submit">미션 생성</button>
+          <button type="submit" disabled={creating}>{creating ? "생성 중…" : "미션 생성"}</button>
+          {createError && <p className="auth-error">{createError}</p>}
         </form>
       </aside>
       <section className="list">
