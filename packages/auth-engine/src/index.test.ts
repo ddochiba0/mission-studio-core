@@ -6,8 +6,13 @@ const session: AuthSession = { user: { id: "user-1", email: "owner@example.com" 
 class Connector implements AuthConnector {
   signedInWith: { email: string; password: string } | null = null;
   updatedPassword: string | null = null;
+  signInError: Error | null = null;
   async current() { return null; }
-  async signIn(credentials: { email: string; password: string }) { this.signedInWith = credentials; return session; }
+  async signIn(credentials: { email: string; password: string }) {
+    this.signedInWith = credentials;
+    if (this.signInError) throw this.signInError;
+    return session;
+  }
   async signOut() {}
   async updatePassword(password: string) { this.updatedPassword = password; }
   subscribe() { return () => {}; }
@@ -24,6 +29,13 @@ describe("AuthEngine", () => {
 
   it("rejects incomplete credentials before calling a connector", async () => {
     await expect(new AuthEngine(new Connector()).signIn("", "")).rejects.toThrow("이메일과 비밀번호");
+  });
+
+  it("preserves the password and propagates connector sign-in failures", async () => {
+    const connector = new Connector();
+    connector.signInError = new Error("Invalid login credentials");
+    await expect(new AuthEngine(connector).signIn("owner@example.com", "Case-Sensitive-Password")).rejects.toThrow("Invalid login credentials");
+    expect(connector.signedInWith?.password).toBe("Case-Sensitive-Password");
   });
 
   it("validates and delegates a password update", async () => {
