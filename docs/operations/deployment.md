@@ -7,6 +7,13 @@
 3. Keep database passwords, Secret Keys, and Service Role Keys in the password manager; never place them in the app or GitHub.
 4. Run `pnpm check:env-local`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
 
+## Local authentication URL
+
+The development server uses `http://localhost:5173` with Vite `strictPort` enabled.
+If port 5173 is already in use, stop the other process instead of allowing Vite to
+silently switch to another port. Register only the stable local URL and the named
+production URL in the Supabase authentication redirect allowlist.
+
 ## Database order
 
 Apply the migrations in filename order:
