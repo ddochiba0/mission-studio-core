@@ -27,6 +27,8 @@ pnpm dev
 ```
 
 Node.js 22 or later and pnpm 10 or later are required.
+The local development URL is fixed at `http://localhost:5173`; startup fails clearly
+when that port is occupied instead of moving to a different port.
 
 ## Server configuration
 
