@@ -154,8 +154,8 @@ function AuthPanel({ engine, state, onSynchronize, synchronizing }: { engine: Au
   if (!engine) return <section className="auth-panel auth-unconfigured"><div><strong>서버 연결 준비</strong><span>환경 설정 후 로그인하면 로컬 작업이 자동으로 서버와 동기화됩니다.</span></div></section>;
   if (state.status === "signed_in") return <section className="auth-panel"><div><strong>서버 로그인 완료</strong><span>{state.session.user.email} · 로컬 저장 후 자동 동기화</span></div><div className="auth-actions"><button type="button" className="secondary" onClick={() => void onSynchronize()} disabled={synchronizing}>{synchronizing ? "동기화 중…" : "지금 동기화"}</button><button type="button" onClick={async () => { setBusy(true); setError(""); try { await engine.signOut(); } catch (reason) { setError(reason instanceof Error ? reason.message : "로그아웃에 실패했습니다."); } finally { setBusy(false); } }} disabled={busy}>로그아웃</button></div>{error && <p className="auth-error">{error}</p>}</section>;
   async function login(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget); setBusy(true); setError("");
-    try { await engine!.signIn(String(data.get("email") ?? ""), String(data.get("password") ?? "")); event.currentTarget.reset(); }
+    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); setBusy(true); setError("");
+    try { await engine!.signIn(String(data.get("email") ?? ""), String(data.get("password") ?? "")); form.reset(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "로그인에 실패했습니다."); }
     finally { setBusy(false); }
   }
