@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MissionDefinition, MissionId } from "@mission-studio/core";
-import { BidirectionalSyncEngine, MissionPullEngine, SyncConflictResolver, SyncEngine, type MissionRemoteConnector, type SyncOperation, type SyncQueue } from "./index.js";
+import { BidirectionalSyncEngine, MissionPullEngine, SyncConflictResolver, SyncEngine, SyncingMissionRepository, type MissionRemoteConnector, type SyncOperation, type SyncQueue } from "./index.js";
 import type { MissionRepository } from "@mission-studio/core";
 
 class Queue implements SyncQueue {
@@ -33,6 +33,41 @@ describe("SyncEngine", () => {
     const remote: MissionRemoteConnector = { async upsert() { throw new Error("네트워크 연결을 확인하세요."); }, async delete() {} };
     const report = await new SyncEngine(queue, remote).flush();
     expect(report.state).toBe("error"); expect(report.pending).toBe(1); expect((await queue.list())[0]?.attempts).toBe(1);
+  });
+});
+
+describe("SyncingMissionRepository", () => {
+  it("saves a new mission locally and queues one server upsert", async () => {
+    const local = new LocalRepository(); const queue = new Queue();
+    const repository = new SyncingMissionRepository(local, queue, {
+      createId: () => "operation-1",
+      now: () => new Date("2026-07-22T00:01:00.000Z"),
+    });
+
+    await repository.save(mission);
+
+    expect(await local.findById(mission.id)).toEqual(mission);
+    expect(await queue.list()).toEqual([{
+      id: "operation-1",
+      type: "upsert",
+      mission,
+      queuedAt: "2026-07-22T00:01:00.000Z",
+      attempts: 0,
+    }]);
+  });
+
+  it("replaces an older queued upsert instead of duplicating it", async () => {
+    const local = new LocalRepository(); const queue = new Queue(); let sequence = 0;
+    const repository = new SyncingMissionRepository(local, queue, {
+      createId: () => `operation-${++sequence}`,
+      now: () => new Date("2026-07-22T00:01:00.000Z"),
+    });
+
+    await repository.save(mission);
+    await repository.save({ ...mission, title: "Updated" });
+
+    expect(await queue.list()).toHaveLength(1);
+    expect((await queue.list())[0]).toMatchObject({ id: "operation-2", type: "upsert", mission: { title: "Updated" } });
   });
 });
 
