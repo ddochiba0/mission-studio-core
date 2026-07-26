@@ -10,9 +10,10 @@ import { BrowserSyncQueue } from "@mission-studio/browser-sync-queue";
 import { AuthEngine, type AuthState } from "@mission-studio/auth-engine";
 import { createSupabaseClient, SupabaseAuthAdapter } from "@mission-studio/supabase-auth-adapter";
 import { createSupabaseMissionConnectorFromClient } from "@mission-studio/supabase-mission-connector";
+import { createBrowserId } from "./browser-id.js";
 import "./style.css";
 
-const createId = () => crypto.randomUUID();
+const createId = createBrowserId;
 const engine = new MissionEngine({ createId, now: () => new Date() });
 const syncQueue = new BrowserSyncQueue(localStorage);
 const localRepository = new BrowserMissionRepository(localStorage);
@@ -195,7 +196,7 @@ function CheckpointEditor({ mission, onChange }: { mission: MissionDefinition | 
   if (!mission) return <section className="editor empty-editor"><h2>체크포인트 편집</h2><p>미션을 선택하면 지점을 편집할 수 있습니다.</p></section>;
   async function add(event: React.FormEvent) {
     event.preventDefault();
-    const checkpoint: MissionCheckpoint = { id: crypto.randomUUID(), title: name.trim(), sequence: mission!.checkpoints.length + 1, position: { latitude: Number(latitude), longitude: Number(longitude) } };
+    const checkpoint: MissionCheckpoint = { id: createBrowserId(), title: name.trim(), sequence: mission!.checkpoints.length + 1, position: { latitude: Number(latitude), longitude: Number(longitude) } };
     if (!checkpoint.title || !latitude || !longitude) return;
     await service.addCheckpoint(mission!.id, checkpoint); setName(""); setLatitude(""); setLongitude(""); await onChange();
   }
@@ -207,7 +208,7 @@ function CheckpointEditor({ mission, onChange }: { mission: MissionDefinition | 
   async function mapAdd(latitude: number, longitude: number) {
     const title = window.prompt("지도에 추가할 지점 이름", `지점 ${mission!.checkpoints.length + 1}`)?.trim();
     if (!title) return;
-    await service.addCheckpoint(mission!.id, { id: crypto.randomUUID(), title, sequence: mission!.checkpoints.length + 1, position: { latitude, longitude } }); await onChange();
+    await service.addCheckpoint(mission!.id, { id: createBrowserId(), title, sequence: mission!.checkpoints.length + 1, position: { latitude, longitude } }); await onChange();
   }
   async function transition(target: MissionDefinition["status"]) {
     try { await service.transition(mission!.id, target); await onChange(); }
